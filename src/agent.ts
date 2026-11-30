@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import type OpenAI from "openai";
 import type { RiotConfig } from "./config.ts";
 import {
   CODING_TOOLS,
