@@ -1,6 +1,5 @@
 import {
   lstat,
-  mkdir,
   readFile,
   readdir,
   realpath,
@@ -207,11 +206,11 @@ function printChangePreview(path: string, previous: string | null, next: string)
 
 async function proposeFileChange(context: ToolContext, args: ToolArgs): Promise<string> {
   const relativePath = stringArg(args, "path");
-  const content = stringArg(args, "content");
+  const content = stringValue(args, "content");
   if (new TextEncoder().encode(content).byteLength > MAX_TEXT_BYTES) {
     throw new Error(`Proposed content exceeds the ${MAX_TEXT_BYTES} byte safety limit.`);
   }
-  if (content.includes("\\0")) {
+  if (content.includes("\0")) {
     throw new Error("Binary file content is not supported.");
   }
 
@@ -259,7 +258,6 @@ const ALLOWED_CHECKS: Record<string, { command: string; args: string[] }> = {
   "bun test": { command: "bun", args: ["test"] },
   "bun run check": { command: "bun", args: ["run", "check"] },
   "bun run typecheck": { command: "bun", args: ["run", "typecheck"] },
-  "bun run build": { command: "bun", args: ["run", "build"] },
   "git diff --check": { command: "git", args: ["diff", "--check"] },
   "git status --short": { command: "git", args: ["status", "--short"] },
 };
@@ -279,7 +277,8 @@ async function runProjectCheck(context: ToolContext, args: ToolArgs): Promise<st
     cwd: await realpath(context.workspace),
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 120_000,\n    maxBuffer: 2_000_000,
+    timeout: 120_000,
+    maxBuffer: 2_000_000,
   });
 
   const [stdout, stderr, exitCode] = await Promise.all([
