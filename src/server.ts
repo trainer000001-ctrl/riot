@@ -10,8 +10,24 @@ type ChatRequest = {
   stream?: boolean;
 };
 
+function isPublicBind(host: string): boolean {
+  return host === "0.0.0.0" || host === "::";
+}
+
+function isAuthorized(request: Request, expectedKey: string): boolean {
+  if (!expectedKey) return true;
+  const authorization = request.headers.get("authorization") || "";
+  return authorization === `Bearer ${expectedKey}`;
+}
+
 export async function startServer(config: RiotConfig): Promise<void> {
-  const client = createModelClient(config);
+  if (isPublicBind(config.host) && !config.serverApiKey) {
+    throw new Error("Refusing to bind RIOT API publicly without RIOT_API_KEY. Configure a key or bind to 127.0.0.1.");
+  }
+
+  let client: OpenAI | undefined;
+  const getClient = () => (client ??= createModelClient(config));
+
   const server = Bun.serve({
     hostname: config.host,
     port: config.port,
@@ -22,9 +38,16 @@ export async function startServer(config: RiotConfig): Promise<void> {
         return Response.json({ status: "ok", name: "riot", model: config.model });
       }
 
+      if (url.pathname.startsWith("/v1/") && !isAuthorized(request, config.serverApiKey)) {
+        return Response.json(
+          { error: { message: "Unauthorized", type: "authentication_error" } },
+          { status: 401, headers: { "WWW-Authenticate": "Bearer" } },
+        );
+      }
+
       if (request.method === "GET" && url.pathname === "/v1/models") {
         try {
-          const page = await client.models.list();
+          const page = await getClient().models.list();
           return Response.json({
             object: "list",
             data: page.data.map((model) => ({
@@ -41,6 +64,14 @@ export async function startServer(config: RiotConfig): Promise<void> {
 
       if (request.method === "POST" && url.pathname === "/v1/chat/completions") {
         try {
+          const contentLength = Number(request.headers.get("content-length") || 0);
+          if (contentLength > 2_000_000) {
+            return Response.json(
+              { error: { message: "Request body exceeds 2 MB limit", type: "invalid_request_error" } },
+              { status: 413 },
+            );
+          }
+
           const body = (await request.json()) as ChatRequest;
           if (!Array.isArray(body.messages) || body.messages.length === 0) {
             return Response.json(
@@ -49,15 +80,18 @@ export async function startServer(config: RiotConfig): Promise<void> {
             );
           }
 
+          const options = {
+            model: body.model || config.model,
+            messages: body.messages,
+            ...(body.temperature === undefined ? {} : { temperature: body.temperature }),
+            ...(body.max_tokens === undefined ? {} : { max_tokens: body.max_tokens }),
+          };
+
           if (body.stream === true) {
-            const upstream = await client.chat.completions.create({
-              model: body.model || config.model,
-              messages: body.messages,
-              ...(body.temperature === undefined ? {} : { temperature: body.temperature }),
-              ...(body.max_tokens === undefined ? {} : { max_tokens: body.max_tokens }),
+            const upstream = await getClient().chat.completions.create({
+              ...options,
               stream: true,
             });
-
             const encoder = new TextEncoder();
             const stream = new ReadableStream<Uint8Array>({
               async start(controller) {
@@ -75,17 +109,14 @@ export async function startServer(config: RiotConfig): Promise<void> {
             return new Response(stream, {
               headers: {
                 "Content-Type": "text/event-stream; charset=utf-8",
-                "Cache-Control": "no-cache",
+                "Cache-Control": "no-cache, no-transform",
                 Connection: "keep-alive",
               },
             });
           }
 
-          const completion = await client.chat.completions.create({
-            model: body.model || config.model,
-            messages: body.messages,
-            ...(body.temperature === undefined ? {} : { temperature: body.temperature }),
-            ...(body.max_tokens === undefined ? {} : { max_tokens: body.max_tokens }),
+          const completion = await getClient().chat.completions.create({
+            ...options,
             stream: false,
           });
           return Response.json(completion);
@@ -103,6 +134,8 @@ export async function startServer(config: RiotConfig): Promise<void> {
 
   console.log(`RIOT API listening at http://${server.hostname}:${server.port}`);
   console.log("Endpoints: GET /health, GET /v1/models, POST /v1/chat/completions");
+  if (config.serverApiKey) console.log("API authentication: Bearer key required on /v1/*");
+  if (!isPublicBind(config.host)) console.log("Network scope: local interface");
 }
 
 function errorResponse(error: unknown): Response {
