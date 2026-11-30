@@ -85,7 +85,7 @@ Environment variables are read from the process environment and Bun's local dote
 | `RIOT_PORT` | `8787` | API port |
 | `RIOT_API_KEY` | empty | Optional Bearer key for RIOT's own API |
 
-RIOT accepts compatible endpoints through `OPENAI_BASE_URL`. Compatibility may vary between providers; the current integration targets the Chat Completions and Models APIs.
+RIOT accepts compatible endpoints through `OPENAI_BASE_URL`. Compatibility may vary between providers; RIOT targets Models and Chat Completions through the SDK, and passes Responses API requests through to the configured provider.
 
 ## OpenAI-compatible API
 
@@ -99,7 +99,8 @@ Endpoints:
 
 - `GET /health`
 - `GET /v1/models`
-- `POST /v1/chat/completions` (including SSE streaming)
+- `POST /v1/chat/completions` (including function tools and SSE streaming)
+- `POST /v1/responses` (request/response and streaming pass-through)
 
 The server binds to `127.0.0.1` by default. Binding to `0.0.0.0` or `::` is refused unless `RIOT_API_KEY` is configured. When configured, requests to `/v1/*` require `Authorization: Bearer <RIOT_API_KEY>`.
 
