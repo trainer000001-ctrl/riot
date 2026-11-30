@@ -2,13 +2,7 @@ import type OpenAI from "openai";
 import type { RiotConfig } from "./config.ts";
 import { createModelClient } from "./model.ts";
 
-type ChatRequest = {
-  model?: string;
-  messages?: OpenAI.Chat.Completions.ChatCompletionMessageParam[];
-  temperature?: number;
-  max_tokens?: number;
-  stream?: boolean;
-};
+const MAX_REQUEST_BYTES = 2_000_000;
 
 function requiresApiKey(host: string): boolean {
   return !["127.0.0.1", "localhost", "::1"].includes(host);
@@ -16,8 +10,82 @@ function requiresApiKey(host: string): boolean {
 
 function isAuthorized(request: Request, expectedKey: string): boolean {
   if (!expectedKey) return true;
-  const authorization = request.headers.get("authorization") || "";
-  return authorization === `Bearer ${expectedKey}`;
+  return request.headers.get("authorization") === "Bearer " + expectedKey;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+async function readJsonObject(request: Request): Promise<Record<string, unknown> | Response> {
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (declaredLength > MAX_REQUEST_BYTES) {
+    return Response.json(
+      { error: { message: "Request body exceeds 2 MB limit", type: "invalid_request_error" } },
+      { status: 413 },
+    );
+  }
+
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > MAX_REQUEST_BYTES) {
+    return Response.json(
+      { error: { message: "Request body exceeds 2 MB limit", type: "invalid_request_error" } },
+      { status: 413 },
+    );
+  }
+
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return Response.json(
+      { error: { message: "Request body must be valid JSON", type: "invalid_request_error" } },
+      { status: 400 },
+    );
+  }
+
+  if (!isRecord(value)) {
+    return Response.json(
+      { error: { message: "Request body must be a JSON object", type: "invalid_request_error" } },
+      { status: 400 },
+    );
+  }
+  return value;
+}
+
+async function proxyResponsesAPI(
+  request: Request,
+  config: RiotConfig,
+): Promise<Response> {
+  const parsed = await readJsonObject(request);
+  if (parsed instanceof Response) return parsed;
+
+  const body = {
+    ...parsed,
+    model: typeof parsed.model === "string" && parsed.model.length > 0 ? parsed.model : config.model,
+  };
+
+  const headers = new Headers({ "Content-Type": "application/json" });
+  if (config.apiKey) headers.set("Authorization", "Bearer " + config.apiKey);
+
+  const upstream = await fetch(config.baseURL.replace(/\/+$/, "") + "/responses", {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(120_000),
+  });
+
+  const responseHeaders = new Headers();
+  for (const name of ["content-type", "cache-control", "x-request-id", "retry-after"]) {
+    const value = upstream.headers.get(name);
+    if (value) responseHeaders.set(name, value);
+  }
+
+  return new Response(upstream.body, {
+    status: upstream.status,
+    statusText: upstream.statusText,
+    headers: responseHeaders,
+  });
 }
 
 export async function startServer(config: RiotConfig): Promise<void> {
@@ -64,40 +132,32 @@ export async function startServer(config: RiotConfig): Promise<void> {
 
       if (request.method === "POST" && url.pathname === "/v1/chat/completions") {
         try {
-          const contentLength = Number(request.headers.get("content-length") || 0);
-          if (contentLength > 2_000_000) {
-            return Response.json(
-              { error: { message: "Request body exceeds 2 MB limit", type: "invalid_request_error" } },
-              { status: 413 },
-            );
-          }
-
-          const body = (await request.json()) as ChatRequest;
-          if (!Array.isArray(body.messages) || body.messages.length === 0) {
+          const parsed = await readJsonObject(request);
+          if (parsed instanceof Response) return parsed;
+          if (!Array.isArray(parsed.messages) || parsed.messages.length === 0) {
             return Response.json(
               { error: { message: "messages must be a non-empty array", type: "invalid_request_error" } },
               { status: 400 },
             );
           }
 
-          const options = {
-            model: body.model || config.model,
-            messages: body.messages,
-            ...(body.temperature === undefined ? {} : { temperature: body.temperature }),
-            ...(body.max_tokens === undefined ? {} : { max_tokens: body.max_tokens }),
+          const body = {
+            ...parsed,
+            model: typeof parsed.model === "string" && parsed.model.length > 0 ? parsed.model : config.model,
           };
 
           if (body.stream === true) {
             const upstream = await getClient().chat.completions.create({
-              ...options,
+              ...body,
               stream: true,
-            });
+            } as OpenAI.Chat.Completions.ChatCompletionCreateParamsStreaming);
+
             const encoder = new TextEncoder();
             const stream = new ReadableStream<Uint8Array>({
               async start(controller) {
                 try {
                   for await (const chunk of upstream) {
-                    controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
+                    controller.enqueue(encoder.encode("data: " + JSON.stringify(chunk) + "\n\n"));
                   }
                   controller.enqueue(encoder.encode("data: [DONE]\n\n"));
                   controller.close();
@@ -116,10 +176,18 @@ export async function startServer(config: RiotConfig): Promise<void> {
           }
 
           const completion = await getClient().chat.completions.create({
-            ...options,
+            ...body,
             stream: false,
-          });
+          } as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming);
           return Response.json(completion);
+        } catch (error) {
+          return errorResponse(error);
+        }
+      }
+
+      if (request.method === "POST" && url.pathname === "/v1/responses") {
+        try {
+          return await proxyResponsesAPI(request, config);
         } catch (error) {
           return errorResponse(error);
         }
@@ -132,8 +200,8 @@ export async function startServer(config: RiotConfig): Promise<void> {
     },
   });
 
-  console.log(`RIOT API listening at http://${server.hostname}:${server.port}`);
-  console.log("Endpoints: GET /health, GET /v1/models, POST /v1/chat/completions");
+  console.log("RIOT API listening at http://" + server.hostname + ":" + server.port);
+  console.log("Endpoints: GET /health, GET /v1/models, POST /v1/chat/completions, POST /v1/responses");
   if (config.serverApiKey) console.log("API authentication: Bearer key required on /v1/*");
   if (!requiresApiKey(config.host)) console.log("Network scope: local interface");
 }
