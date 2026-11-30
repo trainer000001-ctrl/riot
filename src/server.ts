@@ -26,17 +26,44 @@ async function readJsonObject(request: Request): Promise<Record<string, unknown>
     );
   }
 
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > MAX_REQUEST_BYTES) {
+  if (!request.body) {
     return Response.json(
-      { error: { message: "Request body exceeds 2 MB limit", type: "invalid_request_error" } },
-      { status: 413 },
+      { error: { message: "Request body is required", type: "invalid_request_error" } },
+      { status: 400 },
     );
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const result = await reader.read();
+      if (result.done) break;
+      totalBytes += result.value.byteLength;
+      if (totalBytes > MAX_REQUEST_BYTES) {
+        await reader.cancel();
+        return Response.json(
+          { error: { message: "Request body exceeds 2 MB limit", type: "invalid_request_error" } },
+          { status: 413 },
+        );
+      }
+      chunks.push(result.value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
   }
 
   let value: unknown;
   try {
-    value = JSON.parse(raw);
+    value = JSON.parse(new TextDecoder().decode(bytes));
   } catch {
     return Response.json(
       { error: { message: "Request body must be valid JSON", type: "invalid_request_error" } },
