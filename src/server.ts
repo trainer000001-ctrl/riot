@@ -10,8 +10,8 @@ type ChatRequest = {
   stream?: boolean;
 };
 
-function isPublicBind(host: string): boolean {
-  return host === "0.0.0.0" || host === "::";
+function requiresApiKey(host: string): boolean {
+  return !["127.0.0.1", "localhost", "::1"].includes(host);
 }
 
 function isAuthorized(request: Request, expectedKey: string): boolean {
@@ -21,7 +21,7 @@ function isAuthorized(request: Request, expectedKey: string): boolean {
 }
 
 export async function startServer(config: RiotConfig): Promise<void> {
-  if (isPublicBind(config.host) && !config.serverApiKey) {
+  if (requiresApiKey(config.host) && !config.serverApiKey) {
     throw new Error("Refusing to bind RIOT API publicly without RIOT_API_KEY. Configure a key or bind to 127.0.0.1.");
   }
 
@@ -135,7 +135,7 @@ export async function startServer(config: RiotConfig): Promise<void> {
   console.log(`RIOT API listening at http://${server.hostname}:${server.port}`);
   console.log("Endpoints: GET /health, GET /v1/models, POST /v1/chat/completions");
   if (config.serverApiKey) console.log("API authentication: Bearer key required on /v1/*");
-  if (!isPublicBind(config.host)) console.log("Network scope: local interface");
+  if (!requiresApiKey(config.host)) console.log("Network scope: local interface");
 }
 
 function errorResponse(error: unknown): Response {
