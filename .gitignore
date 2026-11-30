@@ -1,8 +1,9 @@
-node_modules/
 .env
 .env.*
 !.env.example
-.DS_Store
-coverage/
+node_modules/
+.riot/
 dist/
+coverage/
 *.log
+.DS_Store
