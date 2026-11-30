@@ -75,6 +75,10 @@ export async function resolveWorkspacePath(workspace: string, requested: string)
   if (isSensitivePath(rel)) {
     throw new Error("This path looks like a credentials or secret file and is blocked.");
   }
+  const pathSegments = rel.split(sep);
+  if (pathSegments.some((segment) => IGNORED_DIRECTORIES.has(segment) || segment === ".ssh")) {
+    throw new Error("Repository-internal, dependency, cache, and generated paths are blocked.");
+  }
 
   let current = root;
   for (const segment of rel.split(sep)) {
@@ -204,8 +208,11 @@ function printChangePreview(path: string, previous: string | null, next: string)
 async function proposeFileChange(context: ToolContext, args: ToolArgs): Promise<string> {
   const relativePath = stringArg(args, "path");
   const content = stringArg(args, "content");
-  if (content.length > MAX_TEXT_BYTES) {
-    throw new Error(`Proposed content exceeds the ${MAX_TEXT_BYTES} character safety limit.`);
+  if (new TextEncoder().encode(content).byteLength > MAX_TEXT_BYTES) {
+    throw new Error(`Proposed content exceeds the ${MAX_TEXT_BYTES} byte safety limit.`);
+  }
+  if (content.includes("\\0")) {
+    throw new Error("Binary file content is not supported.");
   }
 
   const target = await resolveWorkspacePath(context.workspace, relativePath);
