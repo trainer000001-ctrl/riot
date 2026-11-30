@@ -83,7 +83,7 @@ export async function runCLI(args: string[]): Promise<void> {
     console.log(`  Bun:          ${Bun.version}`);
     console.log(`  Model:        ${config.model}`);
     console.log(`  API URL:      ${config.baseURL}`);
-    console.log(`  Provider key: ${config.apiKey ? "configured" : "missing"}`);
+    console.log(`  Provider key: ${config.apiKey ? "configured" : "not set (local endpoint mode)"}`);
     console.log(`  Server:       ${config.host}:${config.port}`);
     console.log(`  Server key:   ${config.serverApiKey ? "configured" : "not configured"}`);
     console.log(`  Workspace:    ${process.cwd()}`);
