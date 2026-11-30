@@ -1,6 +1,6 @@
 import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
-import OpenAI from "openai";
+import type OpenAI from "openai";
 import { loadConfig } from "./config.ts";
 import { sendChat } from "./chat.ts";
 import { createModelClient, listModels } from "./model.ts";
@@ -72,7 +72,7 @@ export async function runCLI(args: string[]): Promise<void> {
     return;
   }
   if (command === "--version" || command === "-v") {
-    console.log("RIOT 0.1.0");
+    console.log("RIOT 0.2.0");
     return;
   }
 
