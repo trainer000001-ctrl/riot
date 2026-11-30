@@ -29,6 +29,15 @@ const IGNORED_DIRECTORIES = new Set([
   "coverage",
   ".output",
   ".riot",
+  ".ssh",
+  ".aws",
+  ".gnupg",
+  ".kube",
+  ".docker",
+  ".azure",
+  ".terraform",
+  ".vercel",
+  ".config",
 ]);
 
 const MAX_TEXT_BYTES = 160_000;
@@ -52,10 +61,11 @@ function stringArg(args: ToolArgs, key: string): string {
 function isSensitivePath(path: string): boolean {
   const normalized = path.replaceAll("\\", "/").toLowerCase();
   const base = normalized.split("/").at(-1) || "";
-  if (base === ".env" || (base.startsWith(".env.") && base !== ".env.example")) return true;
-  if ([".npmrc", ".pypirc", "id_rsa", "id_ed25519", "credentials", "secrets.json"].includes(base)) return true;
-  if (/\.(pem|key|p12|pfx|keystore)$/i.test(base)) return true;
-  if (normalized.includes("/.aws/") || normalized.startsWith(".aws/")) return true;
+  if (base === ".env" || (base.endsWith(".env") && base !== ".env.example") || (base.startsWith(".env.") && base !== ".env.example")) return true;
+  if ([".npmrc", ".pypirc", ".git-credentials", "id_rsa", "id_ed25519"].includes(base)) return true;
+  if (/^(credentials?|secrets?)(\..*)?$/i.test(base)) return true;
+  if (/\.(pem|key|p12|pfx|keystore|secret|token)$/i.test(base)) return true;
+  if (normalized.split("/").some((segment) => [".aws", ".ssh", ".gnupg", ".kube", ".docker", ".azure"].includes(segment))) return true;
   return false;
 }
 
@@ -75,7 +85,7 @@ export async function resolveWorkspacePath(workspace: string, requested: string)
     throw new Error("This path looks like a credentials or secret file and is blocked.");
   }
   const pathSegments = rel.split(sep);
-  if (pathSegments.some((segment) => IGNORED_DIRECTORIES.has(segment) || segment === ".ssh")) {
+  if (pathSegments.some((segment) => IGNORED_DIRECTORIES.has(segment))) {
     throw new Error("Repository-internal, dependency, cache, and generated paths are blocked.");
   }
 
