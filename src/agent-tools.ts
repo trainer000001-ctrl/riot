@@ -272,7 +272,7 @@ async function runProjectCheck(context: ToolContext, args: ToolArgs): Promise<st
     cwd: await realpath(context.workspace),
     stdout: "pipe",
     stderr: "pipe",
-    signal: AbortSignal.timeout(120_000),
+    timeout: 120_000,\n    maxBuffer: 2_000_000,
   });
 
   const [stdout, stderr, exitCode] = await Promise.all([
