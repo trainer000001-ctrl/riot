@@ -4,6 +4,7 @@ export interface RiotConfig {
   model: string;
   host: string;
   port: number;
+  serverApiKey: string;
 }
 
 function readPort(value: string | undefined): number {
@@ -22,5 +23,6 @@ export function loadConfig(env: Record<string, string | undefined> = Bun.env): R
     model: env.RIOT_MODEL || "gpt-4.1-mini",
     host: env.RIOT_HOST || "127.0.0.1",
     port: readPort(env.RIOT_PORT),
+    serverApiKey: env.RIOT_API_KEY || "",
   };
 }
