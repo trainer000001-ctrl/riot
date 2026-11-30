@@ -102,7 +102,7 @@ Endpoints:
 - `POST /v1/chat/completions` (including function tools and SSE streaming)
 - `POST /v1/responses` (request/response and streaming pass-through)
 
-The server binds to `127.0.0.1` by default. Binding to `0.0.0.0` or `::` is refused unless `RIOT_API_KEY` is configured. When configured, requests to `/v1/*` require `Authorization: Bearer <RIOT_API_KEY>`.
+The server binds to `127.0.0.1` by default. Binding to a non-loopback host (for example, `0.0.0.0` or `::`) is refused unless `RIOT_API_KEY` is configured. When configured, requests to `/v1/*` require `Authorization: Bearer <RIOT_API_KEY>`.
 
 ## Development and tests
 
