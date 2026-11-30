@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -32,9 +32,11 @@ describe("workspace safety", () => {
     await expect(resolveWorkspacePath(workspace, "../outside.txt")).rejects.toThrow();
   });
 
-  test("blocks secret files", async () => {
+  test("blocks secret files and internal directories", async () => {
     await expect(resolveWorkspacePath(workspace, ".env")).rejects.toThrow(/secret/i);
     await expect(resolveWorkspacePath(workspace, "keys/private.pem")).rejects.toThrow(/secret/i);
+    await expect(resolveWorkspacePath(workspace, ".git/config")).rejects.toThrow(/blocked/i);
+    await expect(resolveWorkspacePath(workspace, ".ssh/config")).rejects.toThrow(/blocked/i);
   });
 
   test("does not follow symbolic links", async () => {
@@ -46,6 +48,17 @@ describe("workspace safety", () => {
     } finally {
       await rm(outside, { force: true });
     }
+  });
+
+  test("file listing excludes local credential directories and secret files", async () => {
+    await mkdir(join(workspace, ".ssh"));
+    await writeFile(join(workspace, ".ssh", "config"), "Host example");
+    await writeFile(join(workspace, ".env"), "PRIVATE=value");
+    await writeFile(join(workspace, "visible.ts"), "export {};");
+    const result = await executeCodingTool("list_files", "{}", context());
+    expect(result).toContain("visible.ts");
+    expect(result).not.toContain(".ssh");
+    expect(result).not.toContain(".env");
   });
 });
 
@@ -77,5 +90,14 @@ describe("approval-gated file changes", () => {
       context(true),
     );
     expect(result).toContain("blocked");
+  });
+
+  test("does not execute a command outside the predefined check list", async () => {
+    const result = await executeCodingTool(
+      "run_project_check",
+      JSON.stringify({ check: "arbitrary shell command" }),
+      context(true),
+    );
+    expect(result).toContain("Unsupported check");
   });
 });
