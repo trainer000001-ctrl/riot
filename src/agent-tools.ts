@@ -50,6 +50,10 @@ export interface ToolContext {
 
 type ToolArgs = Record<string, unknown>;
 
+function isMissingFile(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT";
+}
+
 function stringArg(args: ToolArgs, key: string): string {
   const value = args[key];
   if (typeof value !== "string" || value.trim().length === 0) {
@@ -99,7 +103,7 @@ export async function resolveWorkspacePath(workspace: string, requested: string)
       }
     } catch (error) {
       if (error instanceof Error && error.message.includes("Symbolic links")) throw error;
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") break;
+      if (isMissingFile(error)) break;
       throw error;
     }
   }
