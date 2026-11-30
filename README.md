@@ -10,7 +10,7 @@ RIOT is a terminal-native engineering agent. It uses an OpenAI-compatible model 
 
 - Bun 1.2+
 - An OpenAI-compatible Chat Completions endpoint
-- An API key for that endpoint
+- An API key only when the selected provider requires one (the official OpenAI API does)
 
 ## Quick start
 
@@ -21,7 +21,7 @@ bun install
 cp .env.example .env
 ```
 
-Edit `.env` and set `OPENAI_API_KEY`. Then:
+Edit `.env` and set `OPENAI_API_KEY` when required by your provider. For local compatible endpoints that do not use authentication, you can leave it empty. Then:
 
 ```sh
 bun run dev
