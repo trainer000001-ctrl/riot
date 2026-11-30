@@ -1,19 +1,23 @@
 {
   "name": "riot",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": false,
-  "description": "CLI-first, OpenAI-compatible experimental agent runtime",
+  "description": "CLI-first, OpenAI-compatible coding agent runtime",
   "license": "MIT",
   "type": "module",
   "bin": {
     "riot": "./src/index.ts"
   },
+  "files": [
+    "src",
+    "README.md"
+  ],
   "scripts": {
     "dev": "bun --watch src/index.ts",
     "start": "bun src/index.ts",
-    "check": "bunx tsc --noEmit",
-    "test": "bun test",
-    "typecheck": "bunx tsc --noEmit"
+    "check": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
   },
   "dependencies": {
     "openai": "^6.9.0"
