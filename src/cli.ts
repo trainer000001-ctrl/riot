@@ -90,8 +90,8 @@ export async function runCLI(args: string[]): Promise<void> {
     if (!config.apiKey) {
       console.log("\n  ACTION: Add OPENAI_API_KEY to .env before using model-backed commands.");
     }
-    if ((config.host === "0.0.0.0" || config.host === "::") && !config.serverApiKey) {
-      console.log("  WARNING: Public bind requires RIOT_API_KEY. The server will refuse to start without it.");
+    if (!["127.0.0.1", "localhost", "::1"].includes(config.host) && !config.serverApiKey) {
+      console.log("  WARNING: Non-loopback bind requires RIOT_API_KEY. The server will refuse to start without it.");
     }
     return;
   }
