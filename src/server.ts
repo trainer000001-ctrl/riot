@@ -1,5 +1,14 @@
+import type OpenAI from "openai";
 import type { RiotConfig } from "./config.ts";
 import { createModelClient } from "./model.ts";
+
+type ChatRequest = {
+  model?: string;
+  messages?: OpenAI.Chat.Completions.ChatCompletionMessageParam[];
+  temperature?: number;
+  max_tokens?: number;
+  stream?: boolean;
+};
 
 export async function startServer(config: RiotConfig): Promise<void> {
   const client = createModelClient(config);
@@ -32,14 +41,7 @@ export async function startServer(config: RiotConfig): Promise<void> {
 
       if (request.method === "POST" && url.pathname === "/v1/chat/completions") {
         try {
-          const body = (await request.json()) as {
-            model?: string;
-            messages?: Array<{ role: "system" | "user" | "assistant"; content: string }>;
-            temperature?: number;
-            max_tokens?: number;
-            stream?: boolean;
-          };
-
+          const body = (await request.json()) as ChatRequest;
           if (!Array.isArray(body.messages) || body.messages.length === 0) {
             return Response.json(
               { error: { message: "messages must be a non-empty array", type: "invalid_request_error" } },
@@ -47,20 +49,20 @@ export async function startServer(config: RiotConfig): Promise<void> {
             );
           }
 
-          const upstream = await client.chat.completions.create({
-            model: body.model || config.model,
-            messages: body.messages,
-            ...(body.temperature === undefined ? {} : { temperature: body.temperature }),
-            ...(body.max_tokens === undefined ? {} : { max_tokens: body.max_tokens }),
-            stream: body.stream === true,
-          });
-
           if (body.stream === true) {
+            const upstream = await client.chat.completions.create({
+              model: body.model || config.model,
+              messages: body.messages,
+              ...(body.temperature === undefined ? {} : { temperature: body.temperature }),
+              ...(body.max_tokens === undefined ? {} : { max_tokens: body.max_tokens }),
+              stream: true,
+            });
+
             const encoder = new TextEncoder();
             const stream = new ReadableStream<Uint8Array>({
               async start(controller) {
                 try {
-                  for await (const chunk of upstream as AsyncIterable<unknown>) {
+                  for await (const chunk of upstream) {
                     controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
                   }
                   controller.enqueue(encoder.encode("data: [DONE]\n\n"));
@@ -79,7 +81,14 @@ export async function startServer(config: RiotConfig): Promise<void> {
             });
           }
 
-          return Response.json(upstream);
+          const completion = await client.chat.completions.create({
+            model: body.model || config.model,
+            messages: body.messages,
+            ...(body.temperature === undefined ? {} : { temperature: body.temperature }),
+            ...(body.max_tokens === undefined ? {} : { max_tokens: body.max_tokens }),
+            stream: false,
+          });
+          return Response.json(completion);
         } catch (error) {
           return errorResponse(error);
         }
