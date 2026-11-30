@@ -1,71 +1,128 @@
 # RIOT
 
-**The anti-hype intelligence engine.** A CLI-first, OpenAI-compatible agent runtime built with Bun and TypeScript.
+**The anti-hype intelligence engine.** A CLI-first coding agent runtime built with Bun and TypeScript.
 
-> Chaos is an input. Intelligence is output.
+> CHAOS IS AN INPUT. INTELLIGENCE IS OUTPUT.
 
-RIOT starts as a terminal-native coding agent. The CLI is the product surface; the kernel remains independent so the same capabilities can later power an API or desktop client.
+RIOT is a terminal-native engineering agent. It uses an OpenAI-compatible model endpoint, plans work before execution, and requires explicit approval before changing files or running project checks.
 
 ## Requirements
 
 - Bun 1.2+
-- An OpenAI-compatible API endpoint and API key for model-backed chat
+- An OpenAI-compatible Chat Completions endpoint
+- An API key for that endpoint
 
 ## Quick start
 
 ```sh
+git clone https://github.com/trainer000001-ctrl/riot.git
+cd riot
 bun install
 cp .env.example .env
-# Edit .env and set OPENAI_API_KEY (and optionally OPENAI_BASE_URL / RIOT_MODEL)
+```
+
+Edit `.env` and set `OPENAI_API_KEY`. Then:
+
+```sh
 bun run dev
 ```
 
-Or run the CLI directly:
+To run the CLI directly:
 
 ```sh
-bun run src/index.ts
+bun src/index.ts
 ```
 
-## Commands
+## CLI
 
-```text
-riot                 Start the interactive terminal
-riot doctor          Check the local runtime and model configuration
-riot models          Show the configured model endpoint and model
-riot serve           Start the OpenAI-compatible HTTP API
-riot --help          Show help
+```sh
+riot                         # interactive terminal chat
+riot run "add health checks" # plan-first coding workflow
+riot doctor                  # inspect local configuration
+riot models                  # list models from the provider
+riot serve                   # expose the OpenAI-compatible API
+riot --help
 ```
+
+Inside the interactive terminal:
+
+- Type normal text to chat.
+- `/run <task>` starts the coding agent.
+- `/clear` clears chat history.
+- `/help` shows commands.
+- `/exit` leaves RIOT.
+
+## Coding agent workflow
+
+1. **Plan:** RIOT proposes an ordered plan. No repository changes happen before the user approves the plan.
+2. **Inspect:** the agent can list files, read permitted text files, and search workspace content.
+3. **Propose:** the agent can propose a complete file replacement or new file. RIOT prints a preview.
+4. **Approve:** every individual file write requires an explicit `y` confirmation. Declined changes are not written.
+5. **Verify:** the agent can request a predefined check. Every check requires a separate confirmation.
+
+### Available coding tools
+
+| Tool | Capability |
+| --- | --- |
+| `list_files` | List project files |
+| `read_file` | Read a permitted text file |
+| `search_text` | Search project files |
+| `propose_file_change` | Preview and request approval for a file write |
+| `run_project_check` | Request approval for a predefined project check |
+
+The initial agent intentionally has **no arbitrary shell**, delete, network, Git push, or unattended file-write tool. It skips common dependency/build folders and blocks secret files such as `.env`, private keys, and credential files. Workspace paths must remain inside the selected working directory; symbolic links are not followed.
 
 ## Configuration
 
-Environment variables are read from the process environment and, when available, a local `.env` file.
+Environment variables are read from the process environment and Bun's local dotenv loading.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `OPENAI_BASE_URL` | `https://api.openai.com/v1` | OpenAI-compatible API base URL |
-| `OPENAI_API_KEY` | empty | API key |
-| `RIOT_MODEL` | `gpt-4.1-mini` | Chat model |
+| `OPENAI_API_KEY` | empty | Upstream model API key |
+| `RIOT_MODEL` | `gpt-4.1-mini` | Model identifier |
 | `RIOT_HOST` | `127.0.0.1` | API bind host |
 | `RIOT_PORT` | `8787` | API port |
+| `RIOT_API_KEY` | empty | Optional Bearer key for RIOT's own API |
 
-RIOT never requires a particular provider. Use any endpoint that implements the OpenAI Chat Completions contract. Provider-specific differences will be handled by adapters as the gateway matures.
+RIOT accepts compatible endpoints through `OPENAI_BASE_URL`. Compatibility may vary between providers; the current integration targets the Chat Completions and Models APIs.
 
-## Current scope
+## OpenAI-compatible API
 
-This first slice delivers the CLI shell, typed configuration, provider connectivity, basic interactive chat, diagnostics, model listing, and a minimal OpenAI-compatible API surface. It is not AGI and does not yet execute autonomous code changes. Coding tools, approval gates, workspace isolation, persistent memory, and evaluations are planned next.
-
-## Development
+Start the server:
 
 ```sh
+riot serve
+```
+
+Endpoints:
+
+- `GET /health`
+- `GET /v1/models`
+- `POST /v1/chat/completions` (including SSE streaming)
+
+The server binds to `127.0.0.1` by default. Binding to `0.0.0.0` or `::` is refused unless `RIOT_API_KEY` is configured. When configured, requests to `/v1/*` require `Authorization: Bearer <RIOT_API_KEY>`.
+
+## Development and tests
+
+```sh
+bun install
 bun run check
 bun test
-bun run dev
 ```
+
+GitHub Actions runs type checking and tests on pushes to `main` and pull requests.
+
+## Scope and limitations
+
+This is an early **coding-agent MVP**, not AGI. It supports plan-first repository inspection and approval-gated file changes/checks. Persistent memory, multi-agent delegation, patch-level diffs, broader provider conformance, sandboxed command execution, and long-running task recovery are future work.
 
 ## Design rules
 
 - CLI first; no web dashboard prerequisite.
-- OpenAI-compatible protocol first; provider lock-in never.
+- OpenAI-compatible protocol first; avoid provider lock-in.
 - Small kernel, explicit state, typed boundaries.
-- No autonomous filesystem mutation in the initial release.
-- Every future agent action must be auditable and permission-scoped.
+- No unattended filesystem mutation.
+- No arbitrary shell access.
+- Every write and project check requires user approval.
+- Report only actions and test results that actually happened.
