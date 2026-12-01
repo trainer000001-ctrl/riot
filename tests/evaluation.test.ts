@@ -25,6 +25,16 @@ describe("agent evaluation", () => {
     expect(report.criteria.find((criterion) => criterion.name === "Verification passed")?.passed).toBe(false);
   });
 
+  test("does not count a passing check that predates the latest approved write", () => {
+    const report = evaluateAgentRun([
+      { name: "list_files", result: "Workspace files: README.md" },
+      { name: "run_project_check", result: "COMMAND: bun test\\nEXIT CODE: 0" },
+      { name: "propose_file_change", result: "Approved and written: src/a.ts (10 characters)." },
+    ]);
+    expect(report.checksRun).toBe(0);
+    expect(report.criteria.find((criterion) => criterion.name === "Verification passed")?.passed).toBe(false);
+  });
+
   test("does not count git status or diff hygiene as code validation", () => {
     const report = evaluateAgentRun([
       { name: "list_files", result: "Workspace files: README.md" },
