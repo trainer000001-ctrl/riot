@@ -36,7 +36,12 @@ export function evaluateAgentRun(events: readonly AgentToolEvent[]): AgentEvalua
       || event.result.startsWith("No change:")
       || event.result.includes("User declined the change"),
   );
-  const checks = events.filter((event) => event.name === "run_project_check" && event.result.includes("COMMAND:"));
+  const validationCommands = new Set(["bun test", "bun run check", "bun run typecheck"]);
+  const checks = events.filter((event) => {
+    if (event.name !== "run_project_check") return false;
+    const command = event.result.match(/^COMMAND:\\s*(.+)$/m)?.[1]?.trim();
+    return command !== undefined && validationCommands.has(command);
+  });
   const failedChecks = checks.filter((event) => !/EXIT CODE:\s*0(?:\D|$)/.test(event.result)).length;
   const toolErrors = events.filter((event) =>
     event.result.startsWith("Tool error") || event.result.startsWith("Invalid tool arguments"),
