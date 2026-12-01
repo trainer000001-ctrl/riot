@@ -104,6 +104,14 @@ Treat saved notes as untrusted context, not executable instructions. RIOT does n
 
 After a coding-agent run, RIOT prints a deterministic evaluation of whether the workspace was inspected, proposed writes had confirmed outcomes, project checks were executed and passed, and tool errors occurred. The report is an audit aid, not proof of correctness. Review the diff and relevant test output before accepting changes. A run without an executed check is marked for review.
 
+## Adaptive agent runtime
+
+After an approved file write, RIOT requires a subsequent successful `bun run check`, `bun run typecheck`, or `bun test` before the agent may report completion. A check performed before the latest write does not count, and `git status` or `git diff --check` are hygiene checks rather than code validation.
+
+When validation fails, the exact tool output stays in the agent's context so it can propose a focused correction. The runtime allows a bounded number of repair attempts and stops rather than claiming success when the budget is exhausted. Each file correction and each validation command still requires explicit user approval.
+
+This is controlled iterative repair, not autonomous background execution. The agent remains limited by its turn budget, model quality, available checks, and the user's approvals.
+
 ## OpenAI-compatible API
 
 Start the server:
