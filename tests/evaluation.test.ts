@@ -28,8 +28,8 @@ describe("agent evaluation", () => {
   test("does not count git status or diff hygiene as code validation", () => {
     const report = evaluateAgentRun([
       { name: "list_files", result: "Workspace files: README.md" },
-      { name: "run_project_check", result: "COMMAND: git status --short\\nEXIT CODE: 0" },
-      { name: "run_project_check", result: "COMMAND: git diff --check\\nEXIT CODE: 0" },
+      { name: "run_project_check", result: "COMMAND: git status --short\nEXIT CODE: 0" },
+      { name: "run_project_check", result: "COMMAND: git diff --check\nEXIT CODE: 0" },
     ]);
     expect(report.checksRun).toBe(0);
     expect(report.criteria.find((criterion) => criterion.name === "Verification passed")?.passed).toBe(false);
