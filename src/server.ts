@@ -168,7 +168,7 @@ export async function startServer(config: RiotConfig): Promise<void> {
             );
           }
 
-          const body = {
+          const body: Record<string, unknown> = {
             ...parsed,
             model: typeof parsed.model === "string" && parsed.model.length > 0 ? parsed.model : config.model,
           };
