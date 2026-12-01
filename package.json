@@ -1,6 +1,6 @@
 {
   "name": "riot",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": false,
   "description": "CLI-first, OpenAI-compatible coding agent runtime",
   "license": "MIT",
