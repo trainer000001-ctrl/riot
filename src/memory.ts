@@ -1,4 +1,4 @@
-import { lstat, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, realpath, rename, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 const MEMORY_DIRECTORY = ".riot";
@@ -57,8 +57,7 @@ function validateContent(content: string): string {
 }
 
 async function memoryFilePath(workspace: string, createDirectory: boolean): Promise<string | null> {
-  const root = await Bun.file(workspace).exists() ? await import("node:fs/promises").then((fs) => fs.realpath(workspace)) : null;
-  if (!root) throw new Error("Workspace directory does not exist.");
+  const root = await realpath(workspace);
   const directory = resolve(root, MEMORY_DIRECTORY);
 
   try {
