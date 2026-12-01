@@ -80,7 +80,7 @@ async function runMemoryCommand(args: string[]): Promise<void> {
   if (action === "list") {
     const entries = await listProjectMemory(workspace);
     console.log(entries.length
-      ? entries.map(formatMemoryEntry).join("\\n\\n")
+      ? entries.map(formatMemoryEntry).join("\n\n")
       : "No project memory saved yet.");
     return;
   }
@@ -90,7 +90,7 @@ async function runMemoryCommand(args: string[]): Promise<void> {
     if (!query) throw new Error('Usage: riot memory search "query"');
     const entries = await searchProjectMemory(workspace, query);
     console.log(entries.length
-      ? entries.map(formatMemoryEntry).join("\\n\\n")
+      ? entries.map(formatMemoryEntry).join("\n\n")
       : "No project memory matched: " + query);
     return;
   }
@@ -147,7 +147,7 @@ async function runMemoryCommand(args: string[]): Promise<void> {
     return;
   }
 
-  throw new Error("Unknown memory action: " + action + "\\nUsage: riot memory [list|search|add|remove|clear]");
+  throw new Error("Unknown memory action: " + action + "\nUsage: riot memory [list|search|add|remove|clear]");
 }
 
 export async function runCLI(args: string[]): Promise<void> {
@@ -173,7 +173,7 @@ export async function runCLI(args: string[]): Promise<void> {
     console.log(`  Server key:   ${config.serverApiKey ? "configured" : "not configured"}`);
     console.log(`  Workspace:    ${process.cwd()}`);
     if (!config.apiKey) {
-      console.log("\n  ACTION: Add OPENAI_API_KEY to .env before using model-backed commands.");
+      console.log("\n  INFO: Local OpenAI-compatible endpoints may not need a key; official OpenAI API access does.");
     }
     if (!["127.0.0.1", "localhost", "::1"].includes(config.host) && !config.serverApiKey) {
       console.log("  WARNING: Non-loopback bind requires RIOT_API_KEY. The server will refuse to start without it.");
