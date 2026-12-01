@@ -7,6 +7,8 @@ import { createModelClient, listModels } from "./model.ts";
 import { startServer } from "./server.ts";
 import { printBanner } from "./banner.ts";
 import { createTaskPlan, runCodingAgent } from "./agent.ts";
+import { formatEvaluation } from "./evaluation.ts";
+import { addProjectMemory, clearProjectMemory, formatMemoryEntry, listProjectMemory, removeProjectMemory, searchProjectMemory } from "./memory.ts";
 
 const HELP = `
 RIOT — terminal-native intelligence engine
@@ -17,6 +19,11 @@ Usage:
   riot doctor                  Check runtime and configuration
   riot models                  List models from configured endpoint
   riot serve                   Start OpenAI-compatible API server
+  riot memory list              List saved project notes
+  riot memory search "query"    Search saved project notes
+  riot memory add "fact"        Save a project note (asks for approval)
+  riot memory remove <id>       Remove one project note
+  riot memory clear             Clear project notes (asks for approval)
   riot --help                  Show this help
 
 Interactive commands:
@@ -62,7 +69,85 @@ async function executeTask(
     workspace,
     confirm: ask,
     onMessage: (message) => console.log(`\n[RIOT] ${message}`),
+    onEvaluation: (report) => console.log("\n" + formatEvaluation(report) + "\n"),
   });
+}
+
+async function runMemoryCommand(args: string[]): Promise<void> {
+  const action = args[1] || "list";
+  const workspace = process.cwd();
+
+  if (action === "list") {
+    const entries = await listProjectMemory(workspace);
+    console.log(entries.length
+      ? entries.map(formatMemoryEntry).join("\n\n")
+      : "No project memory saved yet.");
+    return;
+  }
+
+  if (action === "search") {
+    const query = args.slice(2).join(" ").trim();
+    if (!query) throw new Error('Usage: riot memory search "query"');
+    const entries = await searchProjectMemory(workspace, query);
+    console.log(entries.length
+      ? entries.map(formatMemoryEntry).join("\n\n")
+      : "No project memory matched: " + query);
+    return;
+  }
+
+  if (action === "add") {
+    const content = args.slice(2).join(" ").trim();
+    if (!content) throw new Error('Usage: riot memory add "project fact"');
+    const rl = createInterface({ input: stdin, output: stdout });
+    try {
+      const approved = (await rl.question("Store this project memory note? [y/N] ")).trim().toLowerCase() === "y";
+      if (!approved) {
+        console.log("Declined. No memory was saved.");
+        return;
+      }
+      const entry = await addProjectMemory(workspace, content);
+      console.log("Saved project memory: " + formatMemoryEntry(entry));
+    } finally {
+      rl.close();
+    }
+    return;
+  }
+
+  if (action === "remove") {
+    const id = args[2];
+    if (!id) throw new Error("Usage: riot memory remove <id>");
+    const rl = createInterface({ input: stdin, output: stdout });
+    try {
+      const approved = (await rl.question("Remove memory " + id + "? [y/N] ")).trim().toLowerCase() === "y";
+      if (!approved) {
+        console.log("Declined. Memory was not removed.");
+        return;
+      }
+      const removed = await removeProjectMemory(workspace, id);
+      console.log(removed ? "Memory removed." : "No memory found with that ID.");
+    } finally {
+      rl.close();
+    }
+    return;
+  }
+
+  if (action === "clear") {
+    const rl = createInterface({ input: stdin, output: stdout });
+    try {
+      const approved = (await rl.question("Clear all project memory for this workspace? [y/N] ")).trim().toLowerCase() === "y";
+      if (!approved) {
+        console.log("Declined. Project memory was not changed.");
+        return;
+      }
+      const count = await clearProjectMemory(workspace);
+      console.log("Cleared " + count + " project memory entr(y/ies).");
+    } finally {
+      rl.close();
+    }
+    return;
+  }
+
+  throw new Error("Unknown memory action: " + action + "\nUsage: riot memory [list|search|add|remove|clear]");
 }
 
 export async function runCLI(args: string[]): Promise<void> {
@@ -72,7 +157,12 @@ export async function runCLI(args: string[]): Promise<void> {
     return;
   }
   if (command === "--version" || command === "-v") {
-    console.log("RIOT 0.2.0");
+    console.log("RIOT 0.3.0");
+    return;
+  }
+
+  if (command === "memory") {
+    await runMemoryCommand(args);
     return;
   }
 
@@ -88,7 +178,7 @@ export async function runCLI(args: string[]): Promise<void> {
     console.log(`  Server key:   ${config.serverApiKey ? "configured" : "not configured"}`);
     console.log(`  Workspace:    ${process.cwd()}`);
     if (!config.apiKey) {
-      console.log("\n  ACTION: Add OPENAI_API_KEY to .env before using model-backed commands.");
+      console.log("\n  INFO: Local OpenAI-compatible endpoints may not need a key; official OpenAI API access does.");
     }
     if (!["127.0.0.1", "localhost", "::1"].includes(config.host) && !config.serverApiKey) {
       console.log("  WARNING: Non-loopback bind requires RIOT_API_KEY. The server will refuse to start without it.");
