@@ -41,6 +41,11 @@ riot run "add health checks" # plan-first coding workflow
 riot doctor                  # inspect local configuration
 riot models                  # list models from the provider
 riot serve                   # expose the OpenAI-compatible API
+riot memory list              # list saved project notes
+riot memory search "query"    # search saved project notes
+riot memory add "project fact" # save a note after confirmation
+riot memory remove <id>       # remove a note after confirmation
+riot memory clear             # clear notes after confirmation
 riot --help
 ```
 
@@ -87,6 +92,18 @@ Environment variables are read from the process environment and Bun's local dote
 
 RIOT accepts compatible endpoints through `OPENAI_BASE_URL`. Compatibility may vary between providers; RIOT targets Models and Chat Completions through the SDK, and passes Responses API requests through to the configured provider.
 
+## Project memory
+
+RIOT 0.3 stores explicit project notes in `.riot/memory.json` inside the current workspace. The directory is ignored by Git and is created with owner-only permissions when RIOT first saves a note.
+
+The store is inspectable and bounded: up to 200 entries, 2,000 characters per note, and a 512 KB store. Use `riot memory list|search|add|remove|clear` to manage notes. Adding, removing, and clearing notes require confirmation. Agent-proposed notes also require confirmation. Credential-like values and private-key blocks are rejected.
+
+Treat saved notes as untrusted context, not executable instructions. RIOT does not automatically crawl the repository or save chat transcripts.
+
+## Agent evaluation
+
+After a coding-agent run, RIOT prints a deterministic evaluation of whether the workspace was inspected, proposed writes had confirmed outcomes, project checks were executed and passed, and tool errors occurred. The report is an audit aid, not proof of correctness. Review the diff and relevant test output before accepting changes. A run without an executed check is marked for review.
+
 ## OpenAI-compatible API
 
 Start the server:
@@ -116,7 +133,7 @@ GitHub Actions runs type checking and tests on pushes to `main` and pull request
 
 ## Scope and limitations
 
-This is an early **coding-agent MVP**, not AGI. It supports plan-first repository inspection and approval-gated file changes/checks. Persistent memory, multi-agent delegation, patch-level diffs, broader provider conformance, sandboxed command execution, and long-running task recovery are future work.
+This is an early **coding-agent MVP**, not AGI. It supports plan-first repository inspection and approval-gated file changes/checks. Automatic memory extraction, multi-agent delegation, patch-level diffs, broader provider conformance, sandboxed command execution, and long-running task recovery are future work.
 
 ## Design rules
 
