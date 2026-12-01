@@ -39,7 +39,7 @@ export function evaluateAgentRun(events: readonly AgentToolEvent[]): AgentEvalua
   const validationCommands = new Set(["bun test", "bun run check", "bun run typecheck"]);
   const checks = events.filter((event) => {
     if (event.name !== "run_project_check") return false;
-    const command = event.result.match(/^COMMAND:\\s*(.+)$/m)?.[1]?.trim();
+    const command = event.result.match(/^COMMAND:\s*(.+)$/m)?.[1]?.trim();
     return command !== undefined && validationCommands.has(command);
   });
   const failedChecks = checks.filter((event) => !/EXIT CODE:\s*0(?:\D|$)/.test(event.result)).length;
