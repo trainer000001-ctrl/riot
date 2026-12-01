@@ -161,7 +161,12 @@ export async function runCLI(args: string[]): Promise<void> {
     return;
   }
 
-  if (command === "memory") {\n    await runMemoryCommand(args);\n    return;\n  }\n\n  const config = loadConfig();
+  if (command === "memory") {
+    await runMemoryCommand(args);
+    return;
+  }
+
+  const config = loadConfig();
 
   if (command === "doctor") {
     console.log("RIOT DOCTOR");
