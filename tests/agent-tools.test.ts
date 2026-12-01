@@ -100,4 +100,33 @@ describe("approval-gated file changes", () => {
     );
     expect(result).toContain("Unsupported check");
   });
+
+ 
+describe("project memory tools", () => {
+  test("requires approval before saving a note", async () => {
+    const result = await executeCodingTool(
+      "remember_project_fact",
+      JSON.stringify({ content: "The app uses Bun.", tags: ["runtime"] }),
+      context(false),
+    );
+    expect(result).toContain("declined");
+    await expect(readFile(join(workspace, ".riot", "memory.json"), "utf8")).rejects.toThrow();
+  });
+
+  test("stores approved notes and exposes them through untrusted search results", async () => {
+    const saved = await executeCodingTool(
+      "remember_project_fact",
+      JSON.stringify({ content: "The app uses Bun.", tags: ["runtime"] }),
+      context(true),
+    );
+    expect(saved).toContain("Stored approved project memory");
+    const found = await executeCodingTool(
+      "search_project_memory",
+      JSON.stringify({ query: "Bun" }),
+      context(),
+    );
+    expect(found).toContain("untrusted notes");
+    expect(found).toContain("The app uses Bun.");
+  });
+});
 });
