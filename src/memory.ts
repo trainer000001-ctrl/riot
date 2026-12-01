@@ -50,7 +50,7 @@ function validateContent(content: string): string {
   if (/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i.test(normalized)) {
     throw new Error("Private keys cannot be stored in project memory.");
   }
-  if (/\b(?:api[_-]?key|password|passwd|client[_-]?secret|access[_-]?token)\s*[:=]\s*\S+/i.test(normalized)) {
+  if (/(?:^|[^a-z0-9])(?:[a-z0-9_-]*api[_-]?key|password|passwd|client[_-]?secret|access[_-]?token)\s*[:=]\s*\S+/i.test(normalized)) {
     throw new Error("Credential-like values cannot be stored in project memory.");
   }
   return normalized;
