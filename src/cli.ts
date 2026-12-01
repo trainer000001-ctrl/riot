@@ -157,7 +157,7 @@ export async function runCLI(args: string[]): Promise<void> {
     return;
   }
   if (command === "--version" || command === "-v") {
-    console.log("RIOT 0.3.0");
+    console.log("RIOT 0.4.0");
     return;
   }
 
